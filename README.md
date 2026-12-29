@@ -4,7 +4,7 @@
 
 # SpaceAPI Client for Home Assistant
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
+[![Marketplace: custom repository](https://img.shields.io/badge/Marketplace-Custom-orange.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![Tests](https://github.com/dk1sel/ha-spaceapi/actions/workflows/tests.yml/badge.svg)](https://github.com/dk1sel/ha-spaceapi/actions/workflows/tests.yml)
 
 This custom integration pulls everything a hackerspace publishes via the [SpaceAPI](https://spaceapi.io/)
@@ -16,16 +16,28 @@ the map.
 > [`spaceapi`](https://www.home-assistant.io/integrations/spaceapi/) integration (which *publishes*
 > your own space). Both can be used side by side.
 
-## Installation via HACS (custom repository)
+## Installation
 
-1. Open **HACS** in Home Assistant.
-2. Click **⋮ → Custom repositories** (top right).
-3. Enter `https://github.com/dk1sel/ha-spaceapi`, choose type **Integration**, click **Add**.
-4. Search HACS for **SpaceAPI Client**, open it and click **Download**.
+### Marketplace (Home Assistant 2026.11 or newer)
+
+1. Go to **Settings → Marketplace**.
+2. Select **Add from link** (top right). Connect your GitHub account if asked; updates for
+   repositories added from a link need this connection.
+3. Enter `dk1sel/ha-spaceapi` and select **Add**.
+4. Open **SpaceAPI Client** in the list and install it.
 5. **Restart** Home Assistant.
 6. **Settings → Devices & services → Add integration → SpaceAPI Client**.
 
-Manual installation: copy `custom_components/spaceapi_client` into Home Assistant's
+### HACS (Home Assistant 2026.10 or older)
+
+1. Open **HACS** and click **⋮ → Custom repositories** (top right).
+2. Enter `https://github.com/dk1sel/ha-spaceapi`, choose type **Integration**, click **Add**.
+3. Search HACS for **SpaceAPI Client**, open it and click **Download**.
+4. **Restart** Home Assistant and add the integration as described above.
+
+### Manual
+
+Copy `custom_components/spaceapi_client` into Home Assistant's
 `config/custom_components/` folder and restart.
 
 ## Setup
