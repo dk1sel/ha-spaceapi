@@ -27,6 +27,8 @@ RADIATION_TYPES = ("alpha", "beta", "gamma", "beta_gamma")
 WIND_PROPERTIES = ("speed", "gust", "direction", "elevation")
 TRAFFIC_PROPERTIES = ("bits_per_second", "packets_per_second")
 
+_NO_TIMESTAMP = datetime.min.replace(tzinfo=UTC)
+
 # Fields that are shown as extra state attributes of a measurement.
 _EXTRA_ATTRIBUTES = (
     "description",
@@ -204,7 +206,11 @@ def parse_space(raw: Any) -> SpaceData:
     if isinstance(cam, str):
         cam = [cam]
     data.cams = list(dict.fromkeys(c for c in (_str(x) for x in _list(cam)) if c))
-    data.events = [e for e in _list(raw.get("events")) if isinstance(e, dict)]
+    # Oldest first. Timestamps may be numbers, strings or missing.
+    data.events = sorted(
+        (e for e in _list(raw.get("events")) if isinstance(e, dict)),
+        key=lambda e: _timestamp(e.get("timestamp")) or _NO_TIMESTAMP,
+    )
     data.sensors = parse_sensors(_dict(raw.get("sensors")))
     return data
 

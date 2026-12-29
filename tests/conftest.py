@@ -53,6 +53,8 @@ def config_entry() -> MockConfigEntry:
         title="Test Hackspace",
         unique_id=SPACE_URL,
         data={CONF_URL: SPACE_URL},
+        version=1,
+        minor_version=2,
     )
 
 

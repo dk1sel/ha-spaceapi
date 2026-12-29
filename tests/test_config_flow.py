@@ -9,6 +9,7 @@ from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_URL
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
@@ -236,3 +237,76 @@ async def test_options_flow(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert config_entry.options == {CONF_SCAN_INTERVAL: 10}
     assert config_entry.runtime_data.update_interval.total_seconds() == 600
+
+
+NEW_URL = "https://new.example.org/spaceapi.json"
+
+
+async def test_reconfigure_url(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+    space_v15: dict[str, Any],
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """A new URL keeps all entities; errors can be corrected in the form."""
+    await setup_entry(hass, config_entry, aioclient_mock, space_v15)
+    before = {
+        e.entity_id: e.id
+        for e in er.async_entries_for_config_entry(
+            entity_registry, config_entry.entry_id
+        )
+    }
+    assert before
+
+    result = await config_entry.start_reconfigure_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_URL: "ftp://example.org"}
+    )
+    assert result["errors"] == {CONF_URL: "invalid_url"}
+
+    aioclient_mock.get(NEW_URL, exc=aiohttp.ClientError())
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_URL: NEW_URL}
+    )
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert config_entry.data == {CONF_URL: SPACE_URL}
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(NEW_URL, json=space_v15)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_URL: NEW_URL}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert config_entry.data == {CONF_URL: NEW_URL}
+    assert config_entry.unique_id == NEW_URL
+    assert config_entry.runtime_data.url == NEW_URL
+    after = {
+        e.entity_id: e.id
+        for e in er.async_entries_for_config_entry(
+            entity_registry, config_entry.entry_id
+        )
+    }
+    assert after == before
+
+
+async def test_reconfigure_to_other_entry_aborts(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """The URL of another configured space is refused."""
+    config_entry.add_to_hass(hass)
+    MockConfigEntry(
+        domain=DOMAIN, unique_id=NEW_URL, data={CONF_URL: NEW_URL}, minor_version=2
+    ).add_to_hass(hass)
+    result = await config_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_URL: NEW_URL}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert config_entry.data == {CONF_URL: SPACE_URL}

@@ -25,6 +25,8 @@ from custom_components.spaceapi_client.const import DOMAIN
 from custom_components.spaceapi_client.diagnostics import (
     async_get_config_entry_diagnostics,
 )
+from custom_components.spaceapi_client.parser import parse_space
+from custom_components.spaceapi_client.sensor import _point_meta
 
 from .conftest import SPACE_URL, load_fixture_json, setup_entry
 
@@ -41,7 +43,7 @@ async def test_device(
     devices = dr.async_entries_for_config_entry(device_registry, config_entry.entry_id)
     assert len(devices) == 1
     device = devices[0]
-    assert (DOMAIN, SPACE_URL) in device.identifiers
+    assert device.identifiers == {(DOMAIN, config_entry.entry_id)}
     assert device.name == "Test Hackspace"
     assert device.configuration_url == "https://example.org"
     assert device.model == "SpaceAPI v15"
@@ -147,7 +149,56 @@ async def test_measurements(
     assert traffic.attributes["maximum"] == 100000000
 
     entry = entity_registry.async_get("sensor.test_hackspace_temperature_lounge")
-    assert entry.unique_id == f"{SPACE_URL}_sensor_temperature_lounge"
+    assert entry.unique_id == f"{config_entry.entry_id}_sensor_temperature_lounge"
+
+
+@pytest.mark.parametrize(
+    ("category", "value", "unit", "expected"),
+    [
+        ("power_consumption", 500, "mW", ("power", "mW")),
+        ("power_generation", 2, "kW", ("power", "kW")),
+        ("power_consumption", 2, None, ("power", "W")),
+        ("power_consumption", 2, "PS", (None, "PS")),
+        ("barometer", 1013, "hPA", ("atmospheric_pressure", "hPa")),
+        ("barometer", 1013, None, ("atmospheric_pressure", "hPa")),
+        ("barometer", 101300, "Pa", ("atmospheric_pressure", "Pa")),
+        ("barometer", 1, "atm", (None, "atm")),
+    ],
+)
+def test_units(
+    category: str, value: float, unit: str | None, expected: tuple[str | None, str]
+) -> None:
+    """Units are taken from the document instead of being assumed."""
+    data = parse_space(
+        {"space": "x", "sensors": {category: [{"value": value, "unit": unit}]}}
+    )
+    meta = _point_meta(data.sensors[f"{category}_1"])
+    assert (meta.device_class, meta.unit) == expected
+    assert meta.factor == 1
+
+
+async def test_last_event_mixed_timestamps(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+) -> None:
+    """Text, number and missing timestamps can be mixed in any order."""
+    document = {
+        "space": "Test Hackspace",
+        "events": [
+            {"name": "Newest", "type": "in", "timestamp": "1700000002"},
+            {"name": "Oldest", "type": "in", "timestamp": 1700000001},
+            {"name": "Undated", "type": "in"},
+        ],
+    }
+    await setup_entry(hass, config_entry, aioclient_mock, document)
+    state = hass.states.get("sensor.test_hackspace_last_event")
+    assert state.state == "Newest in"
+    assert [e["name"] for e in state.attributes["events"]] == [
+        "Undated",
+        "Oldest",
+        "Newest",
+    ]
 
 
 async def test_master_data(

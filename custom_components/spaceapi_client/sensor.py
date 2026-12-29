@@ -168,7 +168,7 @@ SPACE_SENSORS: tuple[SpaceSensorEntityDescription, ...] = (
 def _last_event_text(data: SpaceData) -> str | None:
     if not data.events:
         return None
-    event = max(data.events, key=lambda e: e.get("timestamp") or 0)
+    event = data.events[-1]
     parts = [str(event[k]) for k in ("name", "type") if event.get(k)]
     return " ".join(parts) or None
 
@@ -202,6 +202,24 @@ _SPEED_UNITS = {
 }
 
 
+# "mW" (milliwatt) is part of SpaceAPI v14. Keep the case: "MW" is megawatt.
+_POWER_UNITS = {
+    None: UnitOfPower.WATT,
+    "W": UnitOfPower.WATT,
+    "w": UnitOfPower.WATT,
+    "mW": UnitOfPower.MILLIWATT,
+    "kW": UnitOfPower.KILO_WATT,
+}
+
+# Keys are lower-case; the v14 schema allows both "hPa" and "hPA".
+_PRESSURE_UNITS = {
+    "hpa": UnitOfPressure.HPA,
+    "mbar": UnitOfPressure.MBAR,
+    "pa": UnitOfPressure.PA,
+    "kpa": UnitOfPressure.KPA,
+}
+
+
 def _point_meta(point: SensorPoint) -> _PointMeta:
     """Map a SpaceAPI measurement to device class, unit and state class."""
     category, unit = point.category, point.unit
@@ -214,16 +232,16 @@ def _point_meta(point: SensorPoint) -> _PointMeta:
             return _PointMeta(SensorDeviceClass.CO2, PARTS_PER_MILLION, factor=10000)
         case "carbondioxide":
             return _PointMeta(SensorDeviceClass.CO2, PARTS_PER_MILLION)
-        case "barometer":
-            return _PointMeta(
-                SensorDeviceClass.ATMOSPHERIC_PRESSURE, UnitOfPressure.HPA
-            )
+        case "barometer" if (
+            pressure := _PRESSURE_UNITS.get((unit or "hPa").lower())
+        ) is not None:
+            return _PointMeta(SensorDeviceClass.ATMOSPHERIC_PRESSURE, pressure)
         case "power_consumption" | "power_generation" if unit == "VA":
             return _PointMeta(
                 SensorDeviceClass.APPARENT_POWER, UnitOfApparentPower.VOLT_AMPERE
             )
-        case "power_consumption" | "power_generation":
-            return _PointMeta(SensorDeviceClass.POWER, UnitOfPower.WATT)
+        case "power_consumption" | "power_generation" if unit in _POWER_UNITS:
+            return _PointMeta(SensorDeviceClass.POWER, _POWER_UNITS[unit])
         case "wind_speed" | "wind_gust" if unit in _SPEED_UNITS:
             return _PointMeta(SensorDeviceClass.WIND_SPEED, _SPEED_UNITS[unit])
         case "wind_direction":

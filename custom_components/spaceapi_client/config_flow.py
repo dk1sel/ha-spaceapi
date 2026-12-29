@@ -45,6 +45,7 @@ from .const import (
     MIN_SCAN_INTERVAL,
 )
 from .coordinator import SpaceApiConfigEntry
+from .parser import SpaceData
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -71,6 +72,7 @@ class SpaceApiConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for SpaceAPI."""
 
     VERSION = 1
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         """Initialize the flow."""
@@ -169,10 +171,55 @@ class SpaceApiConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the endpoint URL of an existing entry."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            url = user_input[CONF_URL].strip()
+            if not _valid_http_url(url):
+                errors[CONF_URL] = "invalid_url"
+            else:
+                unique_id = normalize_url(url)
+                await self.async_set_unique_id(unique_id)
+                if unique_id != entry.unique_id:
+                    self._abort_if_unique_id_configured()
+                data, error = await self._async_validate(url)
+                if data is not None:
+                    return self.async_update_reload_and_abort(
+                        entry, unique_id=unique_id, data_updates={CONF_URL: url}
+                    )
+                errors["base"] = error
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(
+                    {
+                        vol.Required(CONF_URL): TextSelector(
+                            TextSelectorConfig(type=TextSelectorType.URL)
+                        )
+                    }
+                ),
+                user_input or {CONF_URL: entry.data[CONF_URL]},
+            ),
+            description_placeholders={"space": entry.title},
+            errors=errors,
+        )
+
     async def _async_try_create(self, url: str) -> tuple[ConfigFlowResult | None, str]:
         """Validate an endpoint and create the entry."""
         await self.async_set_unique_id(normalize_url(url))
         self._abort_if_unique_id_configured()
+        data, error = await self._async_validate(url)
+        if data is None:
+            return None, error
+        return self.async_create_entry(title=data.space, data={CONF_URL: url}), ""
+
+    async def _async_validate(self, url: str) -> tuple[SpaceData | None, str]:
+        """Fetch an endpoint; return its data or an error key."""
         session = async_get_clientsession(self.hass)
         try:
             _, data = await async_fetch_space(session, url)
@@ -182,7 +229,7 @@ class SpaceApiConfigFlow(ConfigFlow, domain=DOMAIN):
         except SpaceApiInvalidResponse as err:
             _LOGGER.debug("Invalid SpaceAPI document at %s: %s", url, err)
             return None, "invalid_api"
-        return self.async_create_entry(title=data.space, data={CONF_URL: url}), ""
+        return data, ""
 
 
 class SpaceApiOptionsFlow(OptionsFlowWithReload):

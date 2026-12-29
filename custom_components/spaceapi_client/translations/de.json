@@ -19,6 +19,16 @@
         "data": {
           "space": "Space"
         }
+      },
+      "reconfigure": {
+        "title": "SpaceAPI-URL ändern",
+        "description": "Gib die neue Endpunkt-URL von {space} ein. Entitäten und ihr Verlauf bleiben erhalten.",
+        "data": {
+          "url": "SpaceAPI-URL"
+        },
+        "data_description": {
+          "url": "Die URL des SpaceAPI-Endpunkts dieses Space."
+        }
       }
     },
     "error": {
@@ -30,7 +40,8 @@
       "invalid_api": "Die URL liefert kein gültiges SpaceAPI-Dokument (Feld „space“ fehlt)."
     },
     "abort": {
-      "already_configured": "Dieser Space ist bereits eingerichtet."
+      "already_configured": "Dieser Space ist bereits eingerichtet.",
+      "reconfigure_successful": "Die SpaceAPI-URL wurde geändert."
     }
   },
   "options": {

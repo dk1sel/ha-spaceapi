@@ -47,6 +47,8 @@ class SpaceApiCoordinator(DataUpdateCoordinator[SpaceData]):
         )
         self.url: str = entry.data[CONF_URL]
         self.raw: Any = None
+        # Last state that was open or closed, skipping unknown states in between.
+        self._last_open: bool | None = None
         self._session = async_get_clientsession(hass)
 
     async def _async_update_data(self) -> SpaceData:
@@ -67,13 +69,10 @@ class SpaceApiCoordinator(DataUpdateCoordinator[SpaceData]):
             ) from err
 
         self.raw = raw
-        previous = self.data
-        if (
-            previous is not None
-            and previous.is_open is not None
-            and data.is_open is not None
-            and previous.is_open != data.is_open
-        ):
+        if data.is_open is None:
+            return data
+        previous, self._last_open = self._last_open, data.is_open
+        if previous is not None and previous != data.is_open:
             self.hass.bus.async_fire(
                 EVENT_STATE_CHANGED,
                 {
@@ -81,7 +80,7 @@ class SpaceApiCoordinator(DataUpdateCoordinator[SpaceData]):
                     "space": data.space,
                     "url": self.url,
                     "open": data.is_open,
-                    "previous": previous.is_open,
+                    "previous": previous,
                 },
             )
         return data

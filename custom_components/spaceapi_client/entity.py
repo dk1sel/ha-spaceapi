@@ -42,7 +42,8 @@ class SpaceApiEntity(CoordinatorEntity[SpaceApiCoordinator]):
         """Initialize the entity."""
         super().__init__(coordinator)
         entry = coordinator.config_entry
-        base_id = entry.unique_id or entry.entry_id
+        # Not the entry's unique ID: that is the URL, which can be reconfigured.
+        base_id = entry.entry_id
         self._attr_unique_id = f"{base_id}_{key}"
         data = coordinator.data
         self._attr_device_info = DeviceInfo(

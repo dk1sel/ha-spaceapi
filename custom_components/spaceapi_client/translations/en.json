@@ -19,6 +19,16 @@
         "data": {
           "space": "Space"
         }
+      },
+      "reconfigure": {
+        "title": "Change the SpaceAPI URL",
+        "description": "Enter the new endpoint URL of {space}. Entities and their history are kept.",
+        "data": {
+          "url": "SpaceAPI URL"
+        },
+        "data_description": {
+          "url": "The URL of the SpaceAPI endpoint of this space."
+        }
       }
     },
     "error": {
@@ -30,7 +40,8 @@
       "invalid_api": "The URL does not return a valid SpaceAPI document (field \"space\" missing)."
     },
     "abort": {
-      "already_configured": "This space is already configured."
+      "already_configured": "This space is already configured.",
+      "reconfigure_successful": "The SpaceAPI URL was changed."
     }
   },
   "options": {

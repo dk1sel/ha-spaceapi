@@ -5,8 +5,34 @@ on:
   pull_request:
 
 jobs:
-  pytest:
+  lint:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install Ruff
+        run: pip install "$(grep '^ruff==' requirements_test.txt)"
+      - name: Lint
+        run: ruff check .
+      - name: Check formatting
+        run: ruff format --check .
+
+  pytest:
+    name: pytest (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: latest
+            test-package: pytest-homeassistant-custom-component
+          # Home Assistant 2026.1.0, the minimum version in hacs.json.
+          - name: minimum
+            test-package: pytest-homeassistant-custom-component==0.13.305
+    env:
+      TEST_PACKAGE: ${{ matrix.test-package }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -16,9 +42,9 @@ jobs:
           cache-dependency-path: requirements_test.txt
       - name: Install dependencies
         run: |
-          pip install -r requirements_test.txt
+          pip install -r requirements_test.txt "$TEST_PACKAGE"
           # Use the dependency versions Home Assistant pins, not the latest ones.
           constraints="$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__path__[0]) / "package_constraints.txt")')"
-          pip install -r requirements_test.txt -c "$constraints"
+          pip install -r requirements_test.txt "$TEST_PACKAGE" -c "$constraints"
       - name: Run tests
         run: pytest -v

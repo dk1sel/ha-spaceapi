@@ -1,3 +1,4 @@
 pytest-homeassistant-custom-component
 # Requirement of Home Assistant's camera component (not installed by the test package)
 PyTurboJPEG
+ruff==0.17.8

@@ -51,6 +51,9 @@ Copy `custom_components/spaceapi_client` into Home Assistant's
 You can add several spaces – each one becomes its own device. **Configure** lets you change the
 polling interval (default 5 minutes, minimum 1 minute).
 
+If a space moves to a new URL, use **⋮ → Reconfigure** on its entry. Entities, their IDs and their
+history are kept.
+
 ## Entities
 
 | Entity | Content |
@@ -67,12 +70,16 @@ Entity IDs are always English (e.g. `sensor.<space>_temperature_lounge`), whatev
 instance uses. Friendly names are translated (English and German are included).
 
 Measurements that show up later are added automatically; ones that disappear become unavailable.
+They are not deleted automatically, because sensors can come back. To delete one for good, reload the
+entry (**⋮ → Reload**), then open the entity's settings and select **Delete**.
+
 If the API cannot be reached, all entities of that space are unavailable until the next successful
 update.
 
 ## Event `spaceapi_state_changed`
 
-Fired when a space switches between open and closed (never on the first update):
+Fired when a space switches between open and closed (never on the first update). An unknown state in
+between is skipped: open → unknown → closed fires one event.
 
 ```yaml
 event_type: spaceapi_state_changed
@@ -113,6 +120,7 @@ basis.
 ```bash
 pip install -r requirements_test.txt
 pytest
+ruff check . && ruff format --check .
 ```
 
 The tests run on Linux and macOS (and in GitHub Actions); Home Assistant does not support Windows.
