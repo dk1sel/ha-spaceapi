@@ -14,7 +14,6 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
-    CONCENTRATION_PARTS_PER_MILLION,
     DEGREE,
     PERCENTAGE,
     EntityCategory,
@@ -36,6 +35,15 @@ from .const import CONTACT_KEYS
 from .coordinator import SpaceApiConfigEntry, SpaceApiCoordinator
 from .entity import SpaceApiEntity, async_add_dynamic_entities
 from .parser import BINARY_SENSOR_CATEGORIES, SensorPoint, SpaceData
+
+try:
+    from homeassistant.const import UnitOfRatio
+except ImportError:  # Home Assistant < 2026.7
+    from homeassistant.const import (
+        CONCENTRATION_PARTS_PER_MILLION as PARTS_PER_MILLION,
+    )
+else:
+    PARTS_PER_MILLION = UnitOfRatio.PARTS_PER_MILLION
 
 PARALLEL_UPDATES = 0
 
@@ -203,11 +211,9 @@ def _point_meta(point: SensorPoint) -> _PointMeta:
         case "humidity":
             return _PointMeta(SensorDeviceClass.HUMIDITY, PERCENTAGE)
         case "carbondioxide" if unit == "vol%":
-            return _PointMeta(
-                SensorDeviceClass.CO2, CONCENTRATION_PARTS_PER_MILLION, factor=10000
-            )
+            return _PointMeta(SensorDeviceClass.CO2, PARTS_PER_MILLION, factor=10000)
         case "carbondioxide":
-            return _PointMeta(SensorDeviceClass.CO2, CONCENTRATION_PARTS_PER_MILLION)
+            return _PointMeta(SensorDeviceClass.CO2, PARTS_PER_MILLION)
         case "barometer":
             return _PointMeta(
                 SensorDeviceClass.ATMOSPHERIC_PRESSURE, UnitOfPressure.HPA
